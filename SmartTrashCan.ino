@@ -18,7 +18,7 @@
 Servo servo;
 
 bool lidOpen = false;
-unsigned long previousRead = 0;
+unsigned long previousReadTime = 0;
 unsigned long openStartTime = 0;
 
 const unsigned long READ_INTERVAL = 100;
@@ -75,11 +75,11 @@ void loop()
 
             openStartTime = currentTime;
         }
-        else if (currentTime - openStartTime >= OPEN_DURATION && lidOpen)
-        {
-            servo.write(0);
-            lidOpen = false;
-            Serial.println("lid closed");
-        }
+    }
+    if (currentTime - openStartTime >= OPEN_DURATION && lidOpen)
+    {
+        servo.write(0);
+        lidOpen = false;
+        Serial.println("lid closed");
     }
 }
