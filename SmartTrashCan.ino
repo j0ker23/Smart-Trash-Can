@@ -3,28 +3,46 @@
 #include <Adafruit_NeoPixel.h>
 
 // Initializing ultrasonic sensor ids
-#define FRONT_TRIG -1
-#define FRONT_ECHO -1
+#define FRONT_TRIG 12
+#define FRONT_ECHO 14
 
-#define INNER_TRIG 12
-#define INNER_ECHO 14
+#define INNER_TRIG -1
+#define INNER_ECHO -1
 
 // Initializing LED and Servo ids
 #define NEOPIXEL_PIN 25
-#define SERVO -1
+#define SERVO 2
+
+#define OPEN_THRESHOLD 25
+
+bool lidOpen = false;
+unsigned long previousReadTime = 0;
+unsigned long openStartTime = 0;
+
+const unsigned long READ_INTERVAL = 100;
+const unsigned long OPEN_DURATION = 3000;
 
 const float EMPTY_DISTANCE = 30.0f;
 const float FULL_DISTANCE = 5.0f;
 
 Adafruit_NeoPixel ring = Adafruit_NeoPixel(16, NEOPIXEL_PIN, NEO_GRB + NEO_KHZ800); // 16 LEDs
 
+Servo servo;
+
 void setup()
 {
     Serial.begin(115200);
     pinMode(INNER_TRIG, OUTPUT);
     pinMode(INNER_ECHO, INPUT);
+
+    pinMode(FRONT_TRIG, OUTPUT);
+    pinMode(FRONT_ECHO, INPUT);
+
     digitalWrite(INNER_TRIG, LOW);
 
+    servo.write(0);
+
+    servo.attach(SERVO);
     ring.begin();
     ring.setBrightness(5);
     ring.clear();
@@ -36,19 +54,19 @@ float readDistance(int trig, int echo)
 {
     digitalWrite(trig, LOW);
     delayMicroseconds(2);
+
     digitalWrite(trig, HIGH);
     delayMicroseconds(10); // 10us pulse to start sensing
+
     digitalWrite(trig, LOW);
 
-    unsigned long timeout = micros() + 26233L; // timeout to prevent infinite loop
-    while ((digitalRead(echo) == LOW) && (micros() < timeout))
-        ;
-    unsigned long start_time = micros();
-    timeout = start_time + 26233L;
-    while ((digitalRead(echo) == HIGH) && (micros() < timeout))
-        ;
-    unsigned long lapse = micros() - start_time;
-    return lapse * 0.01716f;
+    unsigned long duration = pulseIn(echo, HIGH, 30000UL);
+
+    if (duration == 0)
+    {
+        return -1;
+    }
+    return duration * 0.01716f;
 }
 
 int getCapacity()
@@ -104,12 +122,36 @@ void updateLEDRing(float capacity)
         else
             ring.setPixelColor(i, 0);
     }
-
-    ring.show();
 }
 
 void loop()
 {
+    unsigned long currentTime = millis();
+    if (currentTime - previousRead >= READ_INTERVAL)
+    {
+        previousRead = currentTime;
+        float distance = readDistance(FRONT_TRIG, FRONT_ECHO);
+        Serial.print("Distance: ");
+        Serial.println(distance);
+
+        if (distance > 0 && distance < OPEN_THRESHOLD)
+        {
+            if (!lidOpen)
+            {
+                servo.write(90);
+                lidOpen = true;
+                Serial.println("lid opened");
+            }
+
+            openStartTime = currentTime;
+        }
+    }
+    if (currentTime - openStartTime >= OPEN_DURATION && lidOpen)
+    {
+        servo.write(0);
+        lidOpen = false;
+        Serial.println("lid closed");
+    }
     int capacity = getCapacity();
     updateLEDRing(capacity);
 
