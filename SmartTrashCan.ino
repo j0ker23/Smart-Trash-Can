@@ -52,21 +52,34 @@ void setup()
 // read distance sensor, return in units of centimeters
 float readDistance(int trig, int echo)
 {
-    digitalWrite(trig, LOW);
-    delayMicroseconds(2);
+    const int NUM_READINGS = 3;
+    float total_distance = 0;
+    int valid_readings = 0;
 
-    digitalWrite(trig, HIGH);
-    delayMicroseconds(10); // 10us pulse to start sensing
+    for (int i = 0; i < NUM_READINGS; i++)
+    {
+        digitalWrite(trig, LOW);
+        delayMicroseconds(2);
 
-    digitalWrite(trig, LOW);
+        digitalWrite(trig, HIGH);
+        delayMicroseconds(10); // 10us pulse to start sensing
 
-    unsigned long duration = pulseIn(echo, HIGH, 30000UL);
+        digitalWrite(trig, LOW);
 
-    if (duration == 0)
+        unsigned long duration = pulseIn(echo, HIGH, 30000UL);
+
+        if (duration > 0)
+        {
+            total_distance += duration * 0.01716f;
+            valid_readings++;
+        }
+    }
+
+    if (valid_readings == 0)
     {
         return -1;
     }
-    return duration * 0.01716f;
+    return total_distance / valid_readings;
 }
 
 int getCapacity()
@@ -127,9 +140,9 @@ void updateLEDRing(float capacity)
 void loop()
 {
     unsigned long currentTime = millis();
-    if (currentTime - previousRead >= READ_INTERVAL)
+    if (currentTime - previousReadTime >= READ_INTERVAL)
     {
-        previousRead = currentTime;
+        previousReadTime = currentTime;
         float distance = readDistance(FRONT_TRIG, FRONT_ECHO);
         Serial.print("Distance: ");
         Serial.println(distance);
