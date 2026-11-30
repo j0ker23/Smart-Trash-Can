@@ -15,12 +15,22 @@
 
 #define OPEN_THRESHOLD 25
 
+// Angles that servo lifts trash can up to, can change when testing
+#define LID_CLOSED_ANGLE 0
+#define LID_OPEN_ANGLE 90
+
+// Number of near readings required to open trash can
+#define REQUIRED_HITS 2
+
 bool lidOpen = false;
 unsigned long previousReadTime = 0;
 unsigned long openStartTime = 0;
+unsigned long previousCapacityTime = 0;
+int closeHits = 0;
 
 const unsigned long READ_INTERVAL = 100;
 const unsigned long OPEN_DURATION = 3000;
+const unsigned long CAPACITY_INTERVAL = 500;
 
 const float EMPTY_DISTANCE = 30.0f;
 const float FULL_DISTANCE = 5.0f;
@@ -32,17 +42,20 @@ Servo servo;
 void setup()
 {
     Serial.begin(115200);
-    pinMode(INNER_TRIG, OUTPUT);
-    pinMode(INNER_ECHO, INPUT);
+    // skip inner sensor for now
+    if (INNER_TRIG >= 0 && INNER_ECHO >= 0)
+    {
+        pinMode(INNER_TRIG, OUTPUT);
+        pinMode(INNER_ECHO, INPUT);
+        digitalWrite(INNER_TRIG, LOW);
+    }
 
     pinMode(FRONT_TRIG, OUTPUT);
     pinMode(FRONT_ECHO, INPUT);
 
-    digitalWrite(INNER_TRIG, LOW);
-
-    servo.write(0);
-
+    servo.write(LID_CLOSED_ANGLE);
     servo.attach(SERVO);
+
     ring.begin();
     ring.setBrightness(5);
     ring.clear();
@@ -84,6 +97,9 @@ float readDistance(int trig, int echo)
 
 int getCapacity()
 {
+    if (INNER_TRIG < 0 || INNER_ECHO < 0)
+        return -1;
+
     float distance = readDistance(INNER_TRIG, INNER_ECHO);
 
     if (distance < 0)
@@ -135,42 +151,82 @@ void updateLEDRing(float capacity)
         else
             ring.setPixelColor(i, 0);
     }
+
+    ring.show();
 }
 
-void loop()
+void updateLid(unsigned long currentTime)
+// reads front sensor every 100 ms
+// counts number of close readings then opens lid, turn LEDs off, and restarts timer while something is still close to the lid
+// closes lid after 3 seconds of not sensing anything close
 {
-    unsigned long currentTime = millis();
     if (currentTime - previousReadTime >= READ_INTERVAL)
     {
-        previousReadTime = currentTime;
+        previousReadTimeTime = currentTime;
         float distance = readDistance(FRONT_TRIG, FRONT_ECHO);
         Serial.print("Distance: ");
         Serial.println(distance);
 
         if (distance > 0 && distance < OPEN_THRESHOLD)
         {
+            if (closeHits < REQUIRED_HITS)
+                closeHits++;
+        }
+        else
+        {
+            closeHits = 0;
+        }
+
+        if (closeHits >= REQUIRED_HITS)
+        {
             if (!lidOpen)
             {
-                servo.write(90);
+                servo.write(LID_OPEN_ANGLE);
                 lidOpen = true;
+                ring.clear();
+                ring.show();
                 Serial.println("lid opened");
             }
 
-            openStartTime = currentTime;
+            openStartTime = currentTime; // stay open while someone is there
         }
     }
-    if (currentTime - openStartTime >= OPEN_DURATION && lidOpen)
+
+    if (lidOpen && currentTime - openStartTime >= OPEN_DURATION)
     {
-        servo.write(0);
+        servo.write(LID_CLOSED_ANGLE);
         lidOpen = false;
+        previousCapacityTime = currentTime;
         Serial.println("lid closed");
     }
+}
+
+void updateCapacity(unsigned long currentTime)
+// does nothing if lid is open or if it is less than half a second since it is last checked/lid is closing
+//  calls getCapacity which checks the capacity and converts it to distance
+//  if the reading is invalid, it stops there
+//  else, it updates LED ring and prints out the percentage of capacity filled
+{
+    // sensor is not read while the lid is open
+    if (lidOpen || currentTime - previousCapacityTime < CAPACITY_INTERVAL)
+        return;
+
+    previousCapacityTime = currentTime;
     int capacity = getCapacity();
+
+    if (capacity < 0)
+        return; // no valid reading, keep the last LED state
+
     updateLEDRing(capacity);
 
     Serial.print("Trash Capacity: ");
     Serial.print(capacity);
     Serial.println("%");
+}
 
-    delay(500);
+void loop()
+{
+    unsigned long currentTime = millis();
+    updateLid(currentTime);
+    updateCapacity(currentTime);
 }
