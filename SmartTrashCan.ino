@@ -162,11 +162,10 @@ void updateLid(unsigned long currentTime)
 {
     if (currentTime - previousReadTime >= READ_INTERVAL)
     {
-        previousReadTimeTime = currentTime;
+        previousReadTime = currentTime;
         float distance = readDistance(FRONT_TRIG, FRONT_ECHO);
         Serial.print("Distance: ");
         Serial.println(distance);
-
         if (distance > 0 && distance < OPEN_THRESHOLD)
         {
             if (closeHits < REQUIRED_HITS)
