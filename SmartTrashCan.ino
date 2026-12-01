@@ -6,8 +6,8 @@
 #define FRONT_TRIG 12
 #define FRONT_ECHO 14
 
-#define INNER_TRIG -1
-#define INNER_ECHO -1
+#define INNER_TRIG 4
+#define INNER_ECHO 16
 
 // Initializing LED and Servo ids
 #define NEOPIXEL_PIN 25
@@ -17,7 +17,7 @@
 
 // Angles that servo lifts trash can up to, can change when testing
 #define LID_CLOSED_ANGLE 0
-#define LID_OPEN_ANGLE 90
+#define LID_OPEN_ANGLE 77
 
 // Number of near readings required to open trash can
 #define REQUIRED_HITS 2
