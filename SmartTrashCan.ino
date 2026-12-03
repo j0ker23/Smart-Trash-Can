@@ -3,21 +3,21 @@
 #include <Adafruit_NeoPixel.h>
 
 // Initializing ultrasonic sensor ids
-#define FRONT_TRIG 12
-#define FRONT_ECHO 14
+#define FRONT_TRIG 22
+#define FRONT_ECHO 23
 
-#define INNER_TRIG 4
-#define INNER_ECHO 16
+#define INNER_TRIG 26
+#define INNER_ECHO 27
 
 // Initializing LED and Servo ids
 #define NEOPIXEL_PIN 25
-#define SERVO 2
+#define SERVO 13
 
 #define OPEN_THRESHOLD 25
 
 // Angles that servo lifts trash can up to, can change when testing
 #define LID_CLOSED_ANGLE 0
-#define LID_OPEN_ANGLE 77
+#define LID_OPEN_ANGLE 90
 
 // Number of near readings required to open trash can
 #define REQUIRED_HITS 2
@@ -32,8 +32,8 @@ const unsigned long READ_INTERVAL = 100;
 const unsigned long OPEN_DURATION = 3000;
 const unsigned long CAPACITY_INTERVAL = 500;
 
-const float EMPTY_DISTANCE = 30.0f;
-const float FULL_DISTANCE = 5.0f;
+const float EMPTY_DISTANCE = 12.40f;
+const float FULL_DISTANCE = 3.0f;
 
 Adafruit_NeoPixel ring = Adafruit_NeoPixel(16, NEOPIXEL_PIN, NEO_GRB + NEO_KHZ800); // 16 LEDs
 
@@ -101,6 +101,8 @@ int getCapacity()
         return -1;
 
     float distance = readDistance(INNER_TRIG, INNER_ECHO);
+    Serial.print("Distance: ");
+    Serial.print(distance);
 
     if (distance < 0)
         return -1;
@@ -164,8 +166,6 @@ void updateLid(unsigned long currentTime)
     {
         previousReadTime = currentTime;
         float distance = readDistance(FRONT_TRIG, FRONT_ECHO);
-        Serial.print("Distance: ");
-        Serial.println(distance);
         if (distance > 0 && distance < OPEN_THRESHOLD)
         {
             if (closeHits < REQUIRED_HITS)
