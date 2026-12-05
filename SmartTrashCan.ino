@@ -27,6 +27,8 @@ unsigned long previousReadTime = 0;
 unsigned long openStartTime = 0;
 unsigned long previousCapacityTime = 0;
 int closeHits = 0;
+float smoothedCapacity = -1;
+
 
 const unsigned long READ_INTERVAL = 100;
 const unsigned long OPEN_DURATION = 3000;
@@ -101,8 +103,9 @@ int getCapacity()
         return -1;
 
     float distance = readDistance(INNER_TRIG, INNER_ECHO);
-    Serial.print("Distance: ");
+    Serial.print("Inner distance: ");
     Serial.print(distance);
+    Serial.println(" cm");
 
     if (distance < 0)
         return -1;
@@ -111,13 +114,15 @@ int getCapacity()
 
     percentage = constrain(percentage, 0.0f, 100.0f);
 
-    return static_cast<int>(percentage);
+    return static_cast<int>(lroundf(percentage));;
 }
 
 void updateLEDRing(float capacity)
 {
     int numLEDs = round((capacity / 100.0f) * ring.numPixels());
-
+    if (numLEDs < 1)
+        numLEDs = 1;
+    
     uint8_t red = 0;
     uint8_t green = 0;
 
@@ -216,10 +221,16 @@ void updateCapacity(unsigned long currentTime)
     if (capacity < 0)
         return; // no valid reading, keep the last LED state
 
+    if (smoothedCapacity < 0)
+        smoothedCapacity = capacity;
+    else
+        smoothedCapacity = 0.7f * smoothedCapacity + 0.3f * capacity;
+
+
     updateLEDRing(capacity);
 
     Serial.print("Trash Capacity: ");
-    Serial.print(capacity);
+    Serial.print(smoothedCapacity, 0);
     Serial.println("%");
 }
 
